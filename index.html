@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Game Zone</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Outfit:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#12101f;--panel:#1d1a33;--line:#3a3463;--text:#f3f0ff;--mute:#a59fc9;--pink:#ff3d8b;--cyan:#3df2e0;--gold:#ffd23f}
+*{box-sizing:border-box;margin:0}
+html,body{min-height:100%}
+body{background:var(--bg);color:var(--text);font-family:Outfit,system-ui,sans-serif;line-height:1.5;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom)}
+.wrap{max-width:960px;margin:0 auto;padding:28px 0 48px}
+h1,h2{font-family:Bungee,Impact,sans-serif;font-weight:400;letter-spacing:.02em}
+.logo{font-size:clamp(2.6rem,10vw,5rem);line-height:1;color:var(--text);text-shadow:3px 3px 0 var(--pink),6px 6px 0 var(--cyan)}
+.sub{color:var(--mute);margin:22px 0 30px;max-width:46ch}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+.card{all:unset;box-sizing:border-box;cursor:pointer;background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:8px;transition:transform .15s,border-color .15s}
+.card:hover,.card:focus-visible{transform:translateY(-4px);border-color:var(--c,var(--cyan))}
+.card:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.card .ico{font-size:2.6rem}
+.card h2{font-size:1.25rem;color:var(--c,var(--cyan))}
+.card p{color:var(--mute);font-size:.95rem}
+.card .play{margin-top:auto;font-weight:600;color:var(--text)}
+#stage{display:none}
+.bar{display:flex;align-items:center;gap:14px;margin-bottom:18px;flex-wrap:wrap}
+.bar h2{font-size:1.6rem;flex:1}
+button.btn{font:600 1rem Outfit,sans-serif;background:var(--pink);color:#fff;border:0;border-radius:10px;padding:10px 18px;cursor:pointer}
+button.btn.alt{background:transparent;border:2px solid var(--line);color:var(--text)}
+button.btn:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.board{background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column;align-items:center;gap:14px}
+.stats{display:flex;gap:22px;color:var(--mute);flex-wrap:wrap;justify-content:center}
+.stats b{color:var(--gold);font-family:Bungee,sans-serif;font-weight:400}
+canvas{background:#0b0916;border:2px solid var(--line);border-radius:10px;max-width:100%;touch-action:none}
+.dpad{display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(2,56px);gap:6px}
+.dpad button{font-size:1.4rem;background:var(--line);color:var(--text);border:0;border-radius:10px;cursor:pointer}
+.dpad .u{grid-column:2}.dpad .l{grid-row:2;grid-column:1}.dpad .d{grid-row:2;grid-column:2}.dpad .r{grid-row:2;grid-column:3}
+.ttt{display:grid;grid-template-columns:repeat(3,min(96px,26vw));gap:8px}
+.ttt button{aspect-ratio:1;font:2.4rem Bungee,sans-serif;background:#0b0916;border:2px solid var(--line);border-radius:10px;color:var(--cyan);cursor:pointer}
+.ttt button.o{color:var(--pink)}
+.ttt button.win{background:#2a2550;border-color:var(--gold)}
+.mem{display:grid;grid-template-columns:repeat(4,min(78px,20vw));gap:8px}
+.mem button{aspect-ratio:1;font-size:2rem;background:var(--line);border:0;border-radius:10px;cursor:pointer;color:transparent;transition:transform .2s}
+.mem button.up{background:#0b0916;color:var(--text);border:2px solid var(--cyan)}
+.mem button.done{background:#173f3a;color:var(--text);border:2px solid var(--cyan);cursor:default}
+.msg{min-height:1.6em;font-weight:600;color:var(--gold);text-align:center}
+iframe{width:100%;height:70vh;border:2px solid var(--line);border-radius:14px;background:#fff}
+footer{margin-top:40px;color:var(--mute);font-size:.9rem;text-align:center}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header id="home-head">
+    <div class="logo">Game Zone</div>
+    <p class="sub">Pick a game and play right in your browser. No downloads, no sign-up.</p>
+  </header>
+
+  <main id="home"><div class="grid" id="grid"></div></main>
+
+  <section id="stage" aria-live="polite">
+    <div class="bar">
+      <button class="btn alt" id="back">Back to games</button>
+      <h2 id="stage-title"></h2>
+    </div>
+    <div id="stage-body"></div>
+  </section>
+
+  <footer>Made with HTML, CSS and JavaScript</footer>
+</div>
+
+<script>
+"use strict";
+var GAMES = [
+  {id:"snake", name:"Snake", icon:"\uD83D\uDC0D", color:"#3df2e0", desc:"Eat, grow and don\u2019t hit the wall or yourself.", run:snake},
+  {id:"ttt", name:"Tic-Tac-Toe", icon:"\u274C", color:"#ff3d8b", desc:"You are X. Can you beat the computer?", run:ttt},
+  {id:"memory", name:"Memory Match", icon:"\uD83C\uDCCF", color:"#ffd23f", desc:"Flip cards and find all the matching pairs.", run:memory},
+  /* Your own game: upload your file as games/mygame.html, then change the name and description below. */
+  {id:"mygame", name:"My Game", icon:"\uD83C\uDFAE", color:"#a98bff", desc:"Our own custom game.", run:external("games/mygame.html")}
+];
+
+var grid = document.getElementById("grid");
+var home = document.getElementById("home"), homeHead = document.getElementById("home-head");
+var stage = document.getElementById("stage"), body = document.getElementById("stage-body");
+var cleanup = null;
+
+GAMES.forEach(function(g){
+  var b = document.createElement("button");
+  b.className = "card"; b.style.setProperty("--c", g.color);
+  b.innerHTML = '<span class="ico">'+g.icon+'</span><h2>'+g.name+'</h2><p>'+g.desc+'</p><span class="play">Play now</span>';
+  b.onclick = function(){ openGame(g); };
+  grid.appendChild(b);
+});
+
+function openGame(g){
+  home.style.display = homeHead.style.display = "none";
+  stage.style.display = "block";
+  document.getElementById("stage-title").textContent = g.name;
+  body.innerHTML = "";
+  cleanup = g.run(body) || null;
+  window.scrollTo(0,0);
+}
+document.getElementById("back").onclick = function(){
+  if (cleanup) cleanup(); cleanup = null; body.innerHTML = "";
+  stage.style.display = "none";
+  home.style.display = homeHead.style.display = "";
+};
+
+function best(key, val){
+  try {
+    var old = +localStorage.getItem(key) || 0;
+    if (val !== undefined && val > old){ localStorage.setItem(key, val); return val; }
+    return old;
+  } catch(e){ return val || 0; }
+}
+function el(html){ var d = document.createElement("div"); d.className = "board"; d.innerHTML = html; return d; }
+
+/* ---------- External game (your own HTML file) ---------- */
+function external(src){
+  return function(root){
+    var f = document.createElement("iframe");
+    f.src = src; f.title = "Custom game";
+    root.appendChild(f);
+  };
+}
+
+/* ---------- Snake ---------- */
+function snake(root){
+  var N = 16, S = 20;
+  var box = el('<div class="stats"><span>Score <b id="sc">0</b></span><span>Best <b id="bs">0</b></span></div>'+
+    '<canvas width="'+N*S+'" height="'+N*S+'"></canvas><div class="msg" id="sm">Press an arrow key or swipe to start</div>'+
+    '<div class="dpad"><button class="u" aria-label="Up">\u25B2</button><button class="l" aria-label="Left">\u25C0</button><button class="d" aria-label="Down">\u25BC</button><button class="r" aria-label="Right">\u25B6</button></div>'+
+    '<button class="btn" id="sr">Restart</button>');
+  root.appendChild(box);
+  var cv = box.querySelector("canvas"), cx = cv.getContext("2d");
+  var sc = box.querySelector("#sc"), bs = box.querySelector("#bs"), msg = box.querySelector("#sm");
+  var snakeB, dir, next, food, score, timer, running;
+  bs.textContent = best("gz-snake");
+
+  function reset(){
+    clearInterval(timer);
+    snakeB = [{x:8,y:8},{x:7,y:8},{x:6,y:8}]; dir = next = {x:0,y:0};
+    score = 0; sc.textContent = 0; running = false; msg.textContent = "Press an arrow key or swipe to start";
+    placeFood(); draw();
+  }
+  function placeFood(){
+    do { food = {x:Math.floor(Math.random()*N), y:Math.floor(Math.random()*N)}; }
+    while (snakeB.some(function(s){ return s.x===food.x && s.y===food.y; }));
+  }
+  function turn(x,y){
+    if (snakeB.length>1 && x===-dir.x && y===-dir.y && (dir.x||dir.y)) return;
+    next = {x:x,y:y};
+    if (!running){ running = true; msg.textContent = ""; timer = setInterval(tick, 120); }
+  }
+  function tick(){
+    dir = next;
+    var h = {x:snakeB[0].x+dir.x, y:snakeB[0].y+dir.y};
+    if (h.x<0||h.y<0||h.x>=N||h.y>=N||snakeB.some(function(s){return s.x===h.x&&s.y===h.y;})){
+      clearInterval(timer); running = false;
+      bs.textContent = best("gz-snake", score);
+      msg.textContent = "Game over. Score: "+score+". Press Restart to try again.";
+      return;
+    }
+    snakeB.unshift(h);
+    if (h.x===food.x && h.y===food.y){ score++; sc.textContent = score; placeFood(); }
+    else snakeB.pop();
+    draw();
+  }
+  function draw(){
+    cx.fillStyle = "#0b0916"; cx.fillRect(0,0,N*S,N*S);
+    cx.fillStyle = "#ff3d8b"; cx.beginPath(); cx.arc(food.x*S+S/2, food.y*S+S/2, S/2-3, 0, 7); cx.fill();
+    snakeB.forEach(function(s,i){
+      cx.fillStyle = i===0 ? "#ffd23f" : "#3df2e0";
+      cx.fillRect(s.x*S+1, s.y*S+1, S-2, S-2);
+    });
+  }
+  function key(e){
+    var m = {ArrowUp:[0,-1],w:[0,-1],ArrowDown:[0,1],s:[0,1],ArrowLeft:[-1,0],a:[-1,0],ArrowRight:[1,0],d:[1,0]}[e.key];
+    if (m){ e.preventDefault(); turn(m[0],m[1]); }
+  }
+  document.addEventListener("keydown", key);
+  box.querySelector(".u").onclick = function(){ turn(0,-1); };
+  box.querySelector(".d").onclick = function(){ turn(0,1); };
+  box.querySelector(".l").onclick = function(){ turn(-1,0); };
+  box.querySelector(".r").onclick = function(){ turn(1,0); };
+  box.querySelector("#sr").onclick = reset;
+  var tx, ty;
+  cv.addEventListener("touchstart", function(e){ tx = e.touches[0].clientX; ty = e.touches[0].clientY; }, {passive:true});
+  cv.addEventListener("touchend", function(e){
+    var dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty;
+    if (Math.max(Math.abs(dx),Math.abs(dy)) < 20) return;
+    if (Math.abs(dx) > Math.abs(dy)) turn(dx>0?1:-1, 0); else turn(0, dy>0?1:-1);
+  });
+  reset();
+  return function(){ clearInterval(timer); document.removeEventListener("keydown", key); };
+}
+
+/* ---------- Tic-Tac-Toe ---------- */
+function ttt(root){
+  var LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  var box = el('<div class="stats"><span>You <b id="w">0</b></span><span>Draws <b id="dr">0</b></span><span>Computer <b id="l">0</b></span></div>'+
+    '<div class="ttt"></div><div class="msg" id="tm">Your turn</div><button class="btn" id="tr">New round</button>');
+  root.appendChild(box);
+  var gridEl = box.querySelector(".ttt"), msg = box.querySelector("#tm");
+  var score = {w:0, d:0, l:0}, cells, over, btns = [];
+  for (var i=0;i<9;i++){
+    (function(i){
+      var b = document.createElement("button"); b.setAttribute("aria-label","Cell "+(i+1));
+      b.onclick = function(){ play(i); }; gridEl.appendChild(b); btns.push(b);
+    })(i);
+  }
+  function winner(c){
+    for (var i=0;i<LINES.length;i++){ var L = LINES[i];
+      if (c[L[0]] && c[L[0]]===c[L[1]] && c[L[0]]===c[L[2]]) return {p:c[L[0]], line:L}; }
+    return c.indexOf(null)<0 ? {p:"draw"} : null;
+  }
+  function minimax(c, turnO){
+    var w = winner(c);
+    if (w) return w.p==="O" ? 1 : w.p==="X" ? -1 : 0;
+    var bestV = turnO ? -2 : 2;
+    for (var i=0;i<9;i++) if (!c[i]){
+      c[i] = turnO ? "O" : "X";
+      var v = minimax(c, !turnO); c[i] = null;
+      bestV = turnO ? Math.max(bestV,v) : Math.min(bestV,v);
+    }
+    return bestV;
+  }
+  function aiMove(){
+    var moves = [], top = -2;
+    for (var i=0;i<9;i++) if (!cells[i]){
+      cells[i] = "O"; var v = minimax(cells, false); cells[i] = null;
+      if (v>top){ top = v; moves = [i]; } else if (v===top) moves.push(i);
+    }
+    /* Pick randomly among equal moves, and sometimes miss, so you can win */
+    var pick = Math.random()<0.25 ? [].concat(cells.map(function(c,i){return c?-1:i;}).filter(function(i){return i>=0;})) : moves;
+    return pick[Math.floor(Math.random()*pick.length)];
+  }
+  function render(w){
+    cells.forEach(function(c,i){
+      btns[i].textContent = c || ""; btns[i].className = c==="O" ? "o" : "";
+      btns[i].disabled = !!c || over;
+      if (w && w.line && w.line.indexOf(i)>=0) btns[i].classList.add("win");
+    });
+  }
+  function finish(w){
+    over = true;
+    if (w.p==="X"){ score.w++; msg.textContent = "You win!"; }
+    else if (w.p==="O"){ score.l++; msg.textContent = "Computer wins."; }
+    else { score.d++; msg.textContent = "It\u2019s a draw."; }
+    box.querySelector("#w").textContent = score.w; box.querySelector("#dr").textContent = score.d; box.querySelector("#l").textContent = score.l;
+    render(w);
+  }
+  function play(i){
+    if (over || cells[i]) return;
+    cells[i] = "X"; var w = winner(cells);
+    if (w) return finish(w);
+    cells[aiMove()] = "O"; w = winner(cells);
+    if (w) return finish(w);
+    render();
+  }
+  function reset(){ cells = Array(9).fill(null); over = false; msg.textContent = "Your turn"; render(); }
+  box.querySelector("#tr").onclick = reset;
+  reset();
+}
+
+/* ---------- Memory Match ---------- */
+function memory(root){
+  var box = el('<div class="stats"><span>Moves <b id="mv">0</b></span><span>Pairs <b id="pr">0</b>/8</span><span>Best <b id="mb">-</b></span></div>'+
+    '<div class="mem"></div><div class="msg" id="mm">Find all 8 pairs</div><button class="btn" id="mr">Shuffle and restart</button>');
+  root.appendChild(box);
+  var gridEl = box.querySelector(".mem"), mv = box.querySelector("#mv"), pr = box.querySelector("#pr"), msg = box.querySelector("#mm"), mb = box.querySelector("#mb");
+  var ICONS = ["\uD83D\uDE80","\uD83C\uDF55","\uD83C\uDFB8","\uD83D\uDC31","\uD83C\uDF08","\u26BD","\uD83C\uDF69","\uD83D\uDC51"];
+  var open, moves, pairs, lock;
+  var saved = +(function(){ try { return localStorage.getItem("gz-mem"); } catch(e){ return 0; } })() || 0;
+  if (saved) mb.textContent = saved;
+
+  function reset(){
+    var deck = ICONS.concat(ICONS).sort(function(){ return Math.random()-.5; });
+    gridEl.innerHTML = ""; open = []; moves = 0; pairs = 0; lock = false;
+    mv.textContent = 0; pr.textContent = 0; msg.textContent = "Find all 8 pairs";
+    deck.forEach(function(ic){
+      var b = document.createElement("button"); b.dataset.i = ic; b.setAttribute("aria-label","Hidden card");
+      b.onclick = function(){ flip(b); }; gridEl.appendChild(b);
+    });
+  }
+  function flip(b){
+    if (lock || b.classList.contains("up") || b.classList.contains("done")) return;
+    b.classList.add("up"); b.textContent = b.dataset.i; open.push(b);
+    if (open.length<2) return;
+    moves++; mv.textContent = moves; lock = true;
+    var a = open[0], c = open[1];
+    if (a.dataset.i===c.dataset.i){
+      a.className = c.className = "done"; open = []; lock = false; pairs++; pr.textContent = pairs;
+      if (pairs===8){
+        msg.textContent = "You did it in "+moves+" moves!";
+        try {
+          if (!saved || moves<saved){ localStorage.setItem("gz-mem", moves); mb.textContent = moves; saved = moves; }
+        } catch(e){}
+      }
+    } else {
+      setTimeout(function(){ [a,c].forEach(function(x){ x.className = ""; x.textContent = ""; }); open = []; lock = false; }, 700);
+    }
+  }
+  box.querySelector("#mr").onclick = reset;
+  reset();
+}
+</script>
+</body>
+</html>
